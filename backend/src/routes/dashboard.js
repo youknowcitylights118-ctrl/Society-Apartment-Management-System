@@ -66,7 +66,7 @@ router.get('/', authenticate, async (req, res, next) => {
             })
           : [],
         prisma.complaint.findMany({
-          where: { residentId: id },
+          where: role === 'VENDOR' ? { assignedTo: id } : { residentId: id },
           orderBy: { updatedAt: 'desc' },
           take: 5,
         }),

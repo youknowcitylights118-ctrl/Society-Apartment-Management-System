@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { api } from '../services/api';
-import { useAuth } from '../context/AuthContext';
 import Card from '../components/Card';
 import Badge from '../components/Badge';
 export default function Amenities() {

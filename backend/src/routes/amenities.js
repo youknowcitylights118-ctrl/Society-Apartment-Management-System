@@ -12,6 +12,16 @@ const bookSchema = z.object({
   endTime: z.string(),
 });
 
+const amenitySchema = z.object({
+  name: z.string().min(1, 'Name is required'),
+  description: z.string().optional().nullable(),
+  isPaid: z.boolean().default(false),
+  pricePerHour: z.number().nonnegative().optional().nullable(),
+  maxHours: z.number().int().positive().default(2),
+  openTime: z.string().default('06:00'),
+  closeTime: z.string().default('22:00'),
+});
+
 router.get('/', authenticate, async (req, res, next) => {
   try {
     const amenities = await prisma.amenity.findMany({ orderBy: { name: 'asc' } });
@@ -49,10 +59,8 @@ router.post('/bookings', authenticate, async (req, res, next) => {
         amenityId: data.amenityId,
         date: bookingDate,
         status: { not: 'CANCELLED' },
-        OR: [
-          { startTime: { lte: data.startTime }, endTime: { gt: data.startTime } },
-          { startTime: { lt: data.endTime }, endTime: { gte: data.endTime } },
-        ],
+        startTime: { lt: data.endTime },
+        endTime: { gt: data.startTime },
       },
     });
 
@@ -123,7 +131,8 @@ router.patch('/bookings/:id/cancel', authenticate, async (req, res, next) => {
 
 router.post('/', authenticate, authorize('ADMIN'), async (req, res, next) => {
   try {
-    const amenity = await prisma.amenity.create({ data: req.body });
+    const data = amenitySchema.parse(req.body);
+    const amenity = await prisma.amenity.create({ data });
     res.status(201).json({ amenity });
   } catch (err) {
     next(err);

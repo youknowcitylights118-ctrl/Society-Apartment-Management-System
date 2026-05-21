@@ -58,7 +58,7 @@ export default function Visitors() {
             >
               <option value="">Select flat</option>
               {flats.map((f) => (
-                <option key={f.id} value={f.id}>{f.block}-{f.unitNo}</option>
+                <option key={f.id} value={f.id}>{f.unitNo}</option>
               ))}
             </select>
             <input

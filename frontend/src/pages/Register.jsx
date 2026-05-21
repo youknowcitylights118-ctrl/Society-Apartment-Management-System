@@ -13,8 +13,7 @@ export default function Register() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/auth/flats/available`)
-      .then((r) => r.json())
+    api('/auth/flats/available')
       .then((d) => setFlats(d.flats))
       .catch(() => {});
   }, []);
@@ -67,7 +66,7 @@ export default function Register() {
               <option value="">Select flat</option>
               {flats.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.block ? `${f.block}-` : ''}{f.unitNo}
+                  {f.unitNo}
                 </option>
               ))}
             </select>
