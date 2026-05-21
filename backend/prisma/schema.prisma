@@ -1,0 +1,243 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String   @map("password_hash")
+  role         String   @default("RESIDENT")
+  isApproved   Boolean  @default(false) @map("is_approved")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  resident           Resident?
+  complaints         Complaint[]       @relation("ResidentComplaints")
+  assignedComplaints Complaint[]       @relation("AssignedComplaints")
+  complaintUpdates   ComplaintUpdate[]
+  visitorsApproved   Visitor[]         @relation("ApprovedBy")
+  pollVotes          PollVote[]
+  bookings           Booking[]
+  payments           Payment[]
+  notifications      Notification[]
+
+  @@map("users")
+}
+
+model Flat {
+  id        String   @id @default(uuid())
+  unitNo    String   @map("unit_no")
+  block     String?
+  floor     Int?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  residents Resident[]
+  invoices  Invoice[]
+  visitors  Visitor[]
+
+  @@unique([unitNo, block])
+  @@map("flats")
+}
+
+model Resident {
+  id        String   @id @default(uuid())
+  userId    String   @unique @map("user_id")
+  flatId    String   @map("flat_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  flat Flat @relation(fields: [flatId], references: [id])
+
+  @@map("residents")
+}
+
+model Invoice {
+  id        String   @id @default(uuid())
+  flatId    String   @map("flat_id")
+  amount    Float
+  penalty   Float    @default(0)
+  dueDate   DateTime @map("due_date")
+  month     String
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  flat     Flat      @relation(fields: [flatId], references: [id])
+  payments Payment[]
+
+  @@map("invoices")
+}
+
+model Payment {
+  id                String    @id @default(uuid())
+  invoiceId         String    @map("invoice_id")
+  userId            String    @map("user_id")
+  amount            Float
+  razorpayOrderId   String?   @map("razorpay_order_id")
+  razorpayPaymentId String?   @map("razorpay_payment_id")
+  status            String    @default("pending")
+  paidAt            DateTime? @map("paid_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@map("payments")
+}
+
+model Complaint {
+  id          String   @id @default(uuid())
+  residentId  String   @map("resident_id")
+  category    String
+  description String
+  imageUrl    String?  @map("image_url")
+  status      String   @default("OPEN")
+  assignedTo  String?  @map("assigned_to")
+  priority    Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  resident User              @relation("ResidentComplaints", fields: [residentId], references: [id])
+  assignee User?             @relation("AssignedComplaints", fields: [assignedTo], references: [id])
+  updates  ComplaintUpdate[]
+
+  @@map("complaints")
+}
+
+model ComplaintUpdate {
+  id          String   @id @default(uuid())
+  complaintId String   @map("complaint_id")
+  userId      String   @map("user_id")
+  status      String
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@map("complaint_updates")
+}
+
+model Visitor {
+  id           String    @id @default(uuid())
+  flatId       String    @map("flat_id")
+  name         String
+  phone        String?
+  purpose      String?
+  vehicleNo    String?   @map("vehicle_no")
+  isDelivery   Boolean   @default(false) @map("is_delivery")
+  status       String    @default("PENDING")
+  qrCode       String?   @map("qr_code")
+  approvedById String?   @map("approved_by_id")
+  checkInAt    DateTime? @map("check_in_at")
+  checkOutAt   DateTime? @map("check_out_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  flat       Flat  @relation(fields: [flatId], references: [id])
+  approvedBy User? @relation("ApprovedBy", fields: [approvedById], references: [id])
+
+  @@map("visitors")
+}
+
+model Notice {
+  id            String   @id @default(uuid())
+  title         String
+  content       String
+  category      String   @default("GENERAL")
+  isPinned      Boolean  @default(false) @map("is_pinned")
+  attachmentUrl String?  @map("attachment_url")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("notices")
+}
+
+model Poll {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  isAnonymous Boolean  @default(true) @map("is_anonymous")
+  deadline    DateTime
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  options PollOption[]
+  votes   PollVote[]
+
+  @@map("polls")
+}
+
+model PollOption {
+  id     String @id @default(uuid())
+  pollId String @map("poll_id")
+  text   String
+
+  poll  Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes PollVote[]
+
+  @@map("poll_options")
+}
+
+model PollVote {
+  id       String @id @default(uuid())
+  pollId   String @map("poll_id")
+  optionId String @map("option_id")
+  userId   String @map("user_id")
+
+  poll   Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user   User       @relation(fields: [userId], references: [id])
+
+  @@unique([pollId, userId])
+  @@map("poll_votes")
+}
+
+model Amenity {
+  id           String  @id @default(uuid())
+  name         String
+  description  String?
+  isPaid       Boolean @default(false) @map("is_paid")
+  pricePerHour Float?  @map("price_per_hour")
+  maxHours     Int     @default(2) @map("max_hours")
+  openTime     String  @default("06:00") @map("open_time")
+  closeTime    String  @default("22:00") @map("close_time")
+
+  bookings Booking[]
+
+  @@map("amenities")
+}
+
+model Booking {
+  id        String   @id @default(uuid())
+  amenityId String   @map("amenity_id")
+  userId    String   @map("user_id")
+  date      DateTime
+  startTime String   @map("start_time")
+  endTime   String   @map("end_time")
+  status    String   @default("CONFIRMED")
+  amount    Float?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  amenity Amenity @relation(fields: [amenityId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@map("bookings")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  title     String
+  message   String
+  type      String
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
